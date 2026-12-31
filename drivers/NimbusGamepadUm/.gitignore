@@ -1,0 +1,5 @@
+# MSBuild output for this driver package (see OutDir/IntDir in the .vcxproj)
+build/
+
+# Restored NuGet kits (see packages.config); restore, never commit
+packages/

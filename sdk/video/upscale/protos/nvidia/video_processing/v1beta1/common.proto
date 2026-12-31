@@ -1,0 +1,56 @@
+// NVIDIA Video Processing — common types
+//
+// Reconstructed 1:1 from the PUBLIC NVIDIA VSR NIM documentation
+// (docs.nvidia.com/nim/maxine/vsr/1.0.10). Package, service, method, enum
+// value names, and request JSON field names are taken verbatim from the
+// documented API. Field *numbers* are assigned here for a self-consistent
+// build; for guaranteed wire compatibility with the released container,
+// replace this file with the authoritative proto shipped in:
+//
+//     ngc registry resource download-version \
+//       nim/nvidia/vsr-nim-compressed-video-quickstart:1.0.10
+//   → quickstart/samples/protos/video_processing/common.proto
+//
+// The VSR gRPC endpoint is nvidia.video_processing.v1beta1.
+syntax = "proto3";
+
+package nvidia.video_processing.v1beta1;
+
+option cc_enable_arenas = true;
+
+// Where media buffers are transferred for a stream endpoint.
+//   STREAM_TYPE_GRPC — media buffers carried over the gRPC stream itself.
+//   STREAM_TYPE_UDP  — media over RTP/UDP, control over gRPC.
+//   STREAM_TYPE_FILE — input/output identified by presigned object-store URLs.
+enum StreamType {
+  STREAM_TYPE_UNSPECIFIED = 0;
+  STREAM_TYPE_GRPC = 1;
+  STREAM_TYPE_UDP = 2;
+  STREAM_TYPE_FILE = 3;
+}
+
+// Compressed-video codecs supported by the VSR pipeline (decodable set depends
+// on host NVDEC/NVENC capabilities).
+enum VideoCodec {
+  VIDEO_CODEC_UNSPECIFIED = 0;
+  VIDEO_CODEC_H264 = 1;
+  VIDEO_CODEC_HEVC = 2;
+  VIDEO_CODEC_AV1 = 3;
+}
+
+// Super-resolution quality preset. Defaults to VIDEO_QUALITY_HIGH when unset.
+enum VideoQuality {
+  VIDEO_QUALITY_UNSPECIFIED = 0;
+  VIDEO_QUALITY_HIGH = 1;         // highest visual quality, higher cost
+  VIDEO_QUALITY_MEDIUM = 2;       // balanced quality/speed
+  VIDEO_QUALITY_LOW_LATENCY = 3;  // lower-latency path
+  VIDEO_QUALITY_LOSSLESS = 4;     // lossless encoding mode
+}
+
+// Target output resolution. Both fields must be non-zero (documented required
+// fields). Input width 192..4096, input height 128..4096, max 4x scale ratio
+// per dimension. H.264 output up to 4096x4096; HEVC/AV1 up to 8192x8192.
+message Resolution {
+  uint32 width = 1;
+  uint32 height = 2;
+}

@@ -1,0 +1,31 @@
+//---------------------------------------------------------------------------
+// NimbusGamepadUm.rc
+//
+// Copyright (c) NimbusPlay. All rights reserved.
+//---------------------------------------------------------------------------
+
+#include <windows.h>
+#include <ntverp.h>
+
+//
+// ntverp.h defines the WDK's own identity strings; a driver shipped by NimbusPlay
+// must not be stamped with them.
+//
+#undef  VER_COMPANYNAME_STR
+#define VER_COMPANYNAME_STR         "NimbusPlay"
+
+#undef  VER_PRODUCTNAME_STR
+#define VER_PRODUCTNAME_STR         "NimbusPlay Cloud Gaming Platform"
+
+#undef  VER_LEGALCOPYRIGHT_STR
+#define VER_LEGALCOPYRIGHT_STR      "Copyright (c) NimbusPlay. All rights reserved."
+
+// A UMDF driver is a user-mode DLL hosted by WUDFHost, not a kernel driver
+// image, so it is versioned as VFT_DLL.
+#define VER_FILETYPE                VFT_DLL
+#define VER_FILESUBTYPE             VFT_UNKNOWN
+#define VER_FILEDESCRIPTION_STR     "Nimbuzz Virtual Game Pad (UMDF 2 HID minidriver)"
+#define VER_INTERNALNAME_STR        "NimbusGamepadUm.dll"
+#define VER_ORIGINALFILENAME_STR    "NimbusGamepadUm.dll"
+
+#include "common.ver"

@@ -1,0 +1,96 @@
+# NimbusStream Virtual HID — authoring source in Waratah TOML DSL.
+#
+# Waratah is microsoft/hidtools (https://github.com/microsoft/hidtools). This file
+# describes the SAME logical device shipped in ../inc/NimbusHidDescriptors.h:
+#   * Keyboard  (Report ID 1): 8 modifier bits + 1 reserved byte + 6-key array;
+#                              LED output report (5 LEDs + 3 pad).
+#   * Mouse     (Report ID 2): 5 buttons + 3 pad, 16-bit relative X/Y,
+#                              8-bit vertical wheel, 8-bit AC Pan (horizontal wheel).
+#
+# Constructs used here (variableItem / arrayItem / paddingItem / physicalCollection /
+# usageRange / usage / sizeInBits / logicalValueRange / reportFlags / count / id) are
+# all verified against the canonical Waratah sample specs (keyboard.wara, mouse.wara).
+#
+# Regenerate the C++ descriptor with WaratahCmd (see README.md). Waratah applies its
+# own global-item de-duplication + minimal-size optimization, so its emitted bytes are
+# functionally equivalent to — but not byte-identical with — the hand-tuned, fixed-layout
+# boot-compatible descriptor we ship. The shipped header is the source of truth for the
+# driver build; this .wara is the human-readable design/validation source.
+
+# ============================ Keyboard (Report ID 1) ============================
+[[applicationCollection]]
+usage = ['Generic Desktop', 'Keyboard']
+
+    [[applicationCollection.inputReport]]
+    id = 1
+
+        # 8 modifier bits (LeftControl .. Right GUI = 0xE0..0xE7).
+        [[applicationCollection.inputReport.variableItem]]
+        usageRange = ['Keyboard/Keypad', 'Keyboard LeftControl', 'Keyboard Right GUI']
+        logicalValueRange = [0, 1]
+
+        # Reserved byte (boot-keyboard constant). 1 byte of padding.
+        [[applicationCollection.inputReport.paddingItem]]
+        sizeInBits = 8
+
+        # 6 simultaneous key indices (boot keyboard 6-key rollover).
+        [[applicationCollection.inputReport.arrayItem]]
+        usageRange = ['Keyboard/Keypad', 'ErrorRollOver', 'Keyboard Application']
+        count = 6
+
+    # LED output report (Num Lock .. Kana = 5 LEDs) + 3 padding bits.
+    [[applicationCollection.outputReport]]
+    id = 1
+
+        [[applicationCollection.outputReport.variableItem]]
+        usageRange = ['LED', 'Num Lock', 'Kana']
+        logicalValueRange = [0, 1]
+
+        [[applicationCollection.outputReport.paddingItem]]
+        sizeInBits = 3
+
+# ============================== Mouse (Report ID 2) =============================
+[[applicationCollection]]
+usage = ['Generic Desktop', 'Mouse']
+
+    [[applicationCollection.inputReport]]
+    id = 2
+
+        [[applicationCollection.inputReport.physicalCollection]]
+        usage = ['Generic Desktop', 'Pointer']
+
+            # 5 mouse buttons + 3 padding bits.
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usageRange = ['Button', 'Button 1', 'Button 5']
+            logicalValueRange = [0, 1]
+
+            [[applicationCollection.inputReport.physicalCollection.paddingItem]]
+            sizeInBits = 3
+
+            # 16-bit relative X.
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usage = ['Generic Desktop', 'X']
+            sizeInBits = 16
+            logicalValueRange = 'maxSignedSizeRange'
+            reportFlags = ['relative']
+
+            # 16-bit relative Y.
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usage = ['Generic Desktop', 'Y']
+            sizeInBits = 16
+            logicalValueRange = 'maxSignedSizeRange'
+            reportFlags = ['relative']
+
+            # 8-bit vertical wheel.
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usage = ['Generic Desktop', 'Wheel']
+            sizeInBits = 8
+            logicalValueRange = 'maxSignedSizeRange'
+            reportFlags = ['relative']
+
+            # 8-bit horizontal wheel (Consumer AC Pan).
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usage = ['Consumer', 'AC Pan']
+            sizeInBits = 8
+            logicalValueRange = 'maxSignedSizeRange'
+            reportFlags = ['relative']

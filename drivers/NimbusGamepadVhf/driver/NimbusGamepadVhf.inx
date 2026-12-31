@@ -1,0 +1,68 @@
+; NimbusGamepadVhf — KMDF/VHF dynamic gamepad source driver.
+;
+; This is a single root KMDF control device. It has no guest-visible gamepad
+; until the LocalSystem stream service asks it to create one through its
+; restricted IOCTL interface. VHF owns creation/deletion of the HID child.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%ProviderString%
+DriverVer=01/01/2026,1.0.0.0
+CatalogFile=NimbusGamepadVhf.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir=13
+
+[SourceDisksNames]
+1=%DiskName%,,,
+
+[SourceDisksFiles]
+NimbusGamepadVhf.sys=1
+
+[Manufacturer]
+%ManufacturerName%=NimbusPlay,NT$ARCH$.10.0...22000
+
+[NimbusPlay.NT$ARCH$.10.0...22000]
+%DeviceDesc%=NimbusGamepadVhf_Device,root\NimbusGamepadVhf
+
+[NimbusGamepadVhf_Device.NT]
+CopyFiles=DriverCopy
+
+[DriverCopy]
+NimbusGamepadVhf.sys
+
+[NimbusGamepadVhf_Device.NT.HW]
+AddReg=NimbusGamepadVhf_Device.AddReg
+
+[NimbusGamepadVhf_Device.AddReg]
+; VHF is the Microsoft in-box lower filter that dynamically enumerates the
+; HID tree created by VhfCreate/VhfStart.
+HKR,,LowerFilters,0x00010000,"vhf"
+; Only LocalSystem and Administrators may create/submit/destroy gamepad
+; devices through the control interface. The stream service runs as SYSTEM.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[NimbusGamepadVhf_Device.NT.Services]
+AddService=NimbusGamepadVhf,0x00000002,NimbusGamepadVhf_Service
+
+[NimbusGamepadVhf_Service]
+DisplayName=%DeviceDesc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\NimbusGamepadVhf.sys
+
+[NimbusGamepadVhf_Device.NT.Wdf]
+KmdfService=NimbusGamepadVhf,NimbusGamepadVhf_Wdf
+
+[NimbusGamepadVhf_Wdf]
+KmdfLibraryVersion=1.33
+
+[Strings]
+ProviderString="NimbusPlay"
+ManufacturerName="NimbusPlay"
+DeviceDesc="NimbusPlay Dynamic Virtual Gamepad Source"
+DiskName="NimbusPlay Dynamic Virtual Gamepad Installation Disk"

@@ -1,0 +1,281 @@
+;/*++
+;
+;Copyright (c) NimbusPlay. All rights reserved.
+;
+;Module Name:
+;
+;    NimbusGamepadUm.inf
+;
+;Abstract:
+;
+;    Installs the Nimbuzz virtual game pad, a UMDF 2 HID minidriver.
+;
+;    Driver Store package: every file lands in DIRID 13 and the package is
+;    PnP-locked, so it is never copied into System32 and cannot be serviced in
+;    place.
+;
+;    One root-enumerated devnode is created per player slot. The slot index comes
+;    from the PlayerSlot value under the device's hardware key, seeded to 0 below
+;    and overwritten per instance by the provisioning tool.
+;
+;Important:
+;
+;    This INF depends on MsHidUmdf.inf, which was introduced in build 22000, so
+;    the models section is gated on 10.0...22000.
+;
+;--*/
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=HIDClass
+ClassGuid={745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider=%ProviderString%
+DriverVer=01/01/2026,1.0.0.0
+CatalogFile=NimbusGamepadUm.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1=%Disk_Description%,,,
+
+[SourceDisksFiles]
+NimbusGamepadUm.dll=1
+
+; ================= Device section =====================
+
+[Manufacturer]
+%ManufacturerString%=NimbusPlay, NTamd64.10.0...22000
+
+[NimbusPlay.NTamd64.10.0...22000]
+%DeviceDesc%=NimbusGamepadUm, root\NimbusGamepadUm
+%DualSenseDesc%=NimbusDualSenseUm, root\NimbusDualSenseUm
+%DualShock4Desc%=NimbusDualShock4Um, root\NimbusDualShock4Um
+%XboxDesc%=NimbusXboxUm, root\NimbusXboxUm
+; Two hardware IDs for the one control collection - see "control collection".
+%ControlDesc%=NimbusGamepadCtl, HID\NimbusGamepadUm&Col02
+%ControlDesc%=NimbusGamepadCtl, HID\VID_4E42&UP:FF00_U:0001
+%DualSenseCtlDesc%=NimbusGamepadCtl, HID\NimbusDualSenseUm&Col02
+%DualShock4CtlDesc%=NimbusGamepadCtl, HID\NimbusDualShock4Um&Col02
+%XboxCtlDesc%=NimbusGamepadCtl, HID\NimbusXboxUm&Col02
+
+[NimbusGamepadUm.NT]
+CopyFiles=UMDriverCopy
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT
+
+[NimbusGamepadUm.NT.hw]
+AddReg=NimbusGamepadUm_HwAddReg
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.hw
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.hw
+
+[NimbusGamepadUm_HwAddReg]
+HKR,,PlayerSlot,0x00010001,0
+HKR,,HidProfile,0x00010001,0
+
+[NimbusDualSenseUm.NT]
+CopyFiles=UMDriverCopy
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT
+
+[NimbusDualSenseUm.NT.hw]
+AddReg=NimbusDualSenseUm_HwAddReg
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.hw
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.hw
+
+[NimbusDualSenseUm_HwAddReg]
+HKR,,PlayerSlot,0x00010001,0
+HKR,,HidProfile,0x00010001,1
+
+[NimbusDualSenseUm.NT.Services]
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.Services
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Services
+
+[NimbusDualSenseUm.NT.Filters]
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Filters
+
+[NimbusDualSenseUm.NT.Wdf]
+UmdfService="NimbusGamepadUm", NimbusGamepadUm_Install
+UmdfServiceOrder=NimbusGamepadUm
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfFileObjectPolicy=AllowNullAndUnknownFileObjects
+UmdfMethodNeitherAction=Copy
+UmdfFsContextUsePolicy=CanUseFsContext2
+
+[NimbusDualShock4Um.NT]
+CopyFiles=UMDriverCopy
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT
+
+[NimbusDualShock4Um.NT.hw]
+AddReg=NimbusDualShock4Um_HwAddReg
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.hw
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.hw
+
+[NimbusDualShock4Um_HwAddReg]
+HKR,,PlayerSlot,0x00010001,0
+HKR,,HidProfile,0x00010001,2
+
+[NimbusDualShock4Um.NT.Services]
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.Services
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Services
+
+[NimbusDualShock4Um.NT.Filters]
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Filters
+
+[NimbusDualShock4Um.NT.Wdf]
+UmdfService="NimbusGamepadUm", NimbusGamepadUm_Install
+UmdfServiceOrder=NimbusGamepadUm
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfFileObjectPolicy=AllowNullAndUnknownFileObjects
+UmdfMethodNeitherAction=Copy
+UmdfFsContextUsePolicy=CanUseFsContext2
+
+[NimbusXboxUm.NT]
+CopyFiles=UMDriverCopy
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT
+
+[NimbusXboxUm.NT.hw]
+AddReg=NimbusXboxUm_HwAddReg
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.hw
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.hw
+
+[NimbusXboxUm_HwAddReg]
+HKR,,PlayerSlot,0x00010001,0
+HKR,,HidProfile,0x00010001,3
+
+[NimbusXboxUm.NT.Services]
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.Services
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Services
+
+[NimbusXboxUm.NT.Filters]
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Filters
+
+[NimbusXboxUm.NT.Wdf]
+UmdfService="NimbusGamepadUm", NimbusGamepadUm_Install
+UmdfServiceOrder=NimbusGamepadUm
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfFileObjectPolicy=AllowNullAndUnknownFileObjects
+UmdfMethodNeitherAction=Copy
+UmdfFsContextUsePolicy=CanUseFsContext2
+
+[NimbusGamepadUm.NT.Services]
+Include=MsHidUmdf.inf
+Needs=MsHidUmdf.NT.Services
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Services
+
+[NimbusGamepadUm.NT.Filters]
+Include=WUDFRD.inf
+Needs=WUDFRD_LowerFilter.NT.Filters
+
+; ===== control collection =====
+;
+; The report descriptor declares the host state channel in its own vendor-defined
+; top-level collection, so hidclass enumerates it as a separate collection PDO
+; (&Col02). This section exists only to put a security descriptor on that
+; devnode: Windows opens Generic Desktop game pad collections in shared mode, so
+; without this any process in the session could write the control report and
+; drive the pad. No function driver is needed on the collection itself.
+;
+; hidclass emits the Vid_xxxx&Pid_xxxx&Colnn form only for a device on a bus that
+; supplies a product ID, so a root-enumerated UMDF HID device never reports it.
+; This section used to match HID\Vid_4e42&Pid_1001&Col02, matched nothing as a
+; result, and inbox input.inf won the collection on its HID_DEVICE_UPR:FF00-FFFF
+; compatible ID - so the descriptor below was silently never written. Both model
+; lines above are IDs the collection was measured to report: the parent hardware
+; ID stem plus the collection index, and our VID plus the vendor usage. Either
+; one alone is sufficient; both are listed because a single miss reintroduces the
+; hole silently, and both carry NimbusPlay's own identity so neither can claim
+; another vendor's device.
+;
+; Never match the bare HID_DEVICE, HID_DEVICE_UP:* or HID_DEVICE_UPR:* forms.
+; Microsoft reserves them for Windows' own INFs, and matching one would claim
+; every HID device on that usage page. They are also compatible IDs, so the
+; hardware IDs above already outrank input.inf without them.
+;
+; PnP propagates a device's registry security descriptor to every device object
+; in its stack. Verify with a non-elevated CreateFile against the &Col02 device
+; interface before relying on it - Microsoft documents this mechanism for a
+; device matched by hardware ID, but not specifically for a hidclass-created
+; collection PDO.
+
+[NimbusGamepadCtl.NT]
+
+[NimbusGamepadCtl.NT.Services]
+AddService=,2
+
+[NimbusGamepadCtl.NT.hw]
+AddReg=NimbusGamepadCtl_Security
+
+[NimbusGamepadCtl_Security]
+HKR,,DeviceType,0x00010001,0x00000022
+; D:P(A;;GA;;;SY)(A;;GA;;;BA) - protected DACL, all access for LocalSystem and
+; the local Administrators group, no entry for interactive or authenticated
+; users. The stream service runs as LocalSystem.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[NimbusGamepadUm.NT.Wdf]
+UmdfService="NimbusGamepadUm", NimbusGamepadUm_Install
+UmdfServiceOrder=NimbusGamepadUm
+; hidclass.sys is a kernel-mode client of this driver, so kernel clients must be
+; allowed or the stack fails to start.
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfFileObjectPolicy=AllowNullAndUnknownFileObjects
+UmdfMethodNeitherAction=Copy
+UmdfFsContextUsePolicy=CanUseFsContext2
+
+[NimbusGamepadUm_Install]
+; stampinf substitutes $UMDFVERSION$ from the UMDF version pinned in the project,
+; and re-stamps DriverVer above. Install the built copy from the output folder,
+; not this source INF.
+UmdfLibraryVersion=$UMDFVERSION$
+ServiceBinary="%13%\NimbusGamepadUm.dll"
+
+; ================= copy files =====================
+
+[UMDriverCopy]
+NimbusGamepadUm.dll
+
+;---------------------------------------------------------------;
+
+[Strings]
+ProviderString     ="NimbusPlay"
+ManufacturerString ="NimbusPlay"
+Disk_Description   ="Nimbuzz Virtual Game Pad Installation Disk"
+DeviceDesc         ="Nimbuzz Virtual Game Pad"
+DualSenseDesc      ="Nimbuzz Virtual DualSense"
+DualShock4Desc     ="Nimbuzz Virtual DualShock 4"
+XboxDesc           ="Nimbuzz Virtual Xbox Controller"
+ControlDesc        ="Nimbuzz Virtual Game Pad Control Channel"
+DualSenseCtlDesc   ="Nimbuzz Virtual DualSense Control Channel"
+DualShock4CtlDesc  ="Nimbuzz Virtual DualShock 4 Control Channel"
+XboxCtlDesc        ="Nimbuzz Virtual Xbox Control Channel"
+WudfRdDisplayName  ="Windows Driver Foundation - User-mode Driver Framework Reflector"

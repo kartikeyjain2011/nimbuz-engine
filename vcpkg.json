@@ -1,0 +1,14 @@
+{
+  "name": "nimbus-stream-cpp",
+  "version-string": "2.0.0",
+  "description": "NimbusPlay gateway-enabled WebRTC streaming worker",
+  "dependencies": [
+    "curl",
+    "fdk-aac",
+    "ixwebsocket",
+    "jsoncpp",
+    "openssl",
+    "opus",
+    "zlib"
+  ]
+}

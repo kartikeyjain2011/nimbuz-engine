@@ -1,0 +1,76 @@
+;/*++
+;
+; NimbusStream Virtual HID Driver (KMDF + VHF) INF.
+;
+; This is a VHF *source* driver: a root-enumerated KMDF software device that
+; calls VhfCreate/VhfStart to spawn the virtual HID keyboard+mouse internally.
+; It is NOT a HID minidriver, so it does NOT use MsHidKmdf / HIDClass — it is a
+; plain KMDF service on a root devnode (the Microsoft VHF source-driver model).
+;
+; Install (test VM):  pnputil /add-driver NimbusHid.inf /install
+;                      (devnode created via devcon/pnputil: root\NimbusHid)
+;
+;--*/
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderString%
+DriverVer   = 01/01/2026,1.0.0.0
+CatalogFile = NimbusHid.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskDesc%,,,
+
+[SourceDisksFiles]
+NimbusHid.sys = 1
+
+[Manufacturer]
+%ManufacturerString% = Nimbus,NT$ARCH$.10.0...16299
+
+[Nimbus.NT$ARCH$.10.0...16299]
+%DeviceDesc% = NimbusHid_Device, root\NimbusHid
+
+[NimbusHid_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+NimbusHid.sys
+
+; Per "Write a HID source driver by using Virtual HID Framework (VHF)"
+; (learn.microsoft.com .../hid/virtual-hid-framework--vhf-): the in-box VHF
+; driver (vhf.sys) MUST be loaded as a LOWER FILTER below this HID source
+; driver in the virtual HID device stack. Without this AddReg the devnode
+; enumerates but no virtual HID children appear (Code 28/driver-not-bound).
+[NimbusHid_Device.NT.HW]
+AddReg = NimbusHid_Device.NT.AddReg
+
+[NimbusHid_Device.NT.AddReg]
+HKR,,"LowerFilters",0x00010000,"vhf"
+
+[NimbusHid_Device.NT.Services]
+AddService = NimbusHid, 0x00000002, NimbusHid_Service_Inst
+
+[NimbusHid_Service_Inst]
+DisplayName   = %DeviceDesc%
+ServiceType   = 1                  ; SERVICE_KERNEL_DRIVER
+StartType     = 3                  ; SERVICE_DEMAND_START
+ErrorControl  = 1                  ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\NimbusHid.sys
+
+[NimbusHid_Device.NT.Wdf]
+KmdfService = NimbusHid, NimbusHid_wdfsect
+
+[NimbusHid_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderString     = "NimbusPlay"
+ManufacturerString = "NimbusPlay"
+DeviceDesc         = "NimbusStream Virtual HID (Keyboard + Mouse)"
+DiskDesc           = "NimbusStream Virtual HID Installation Disk"

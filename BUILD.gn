@@ -1,0 +1,452 @@
+# =============================================================================
+# BUILD.gn — NimbusStreamServer built inside the WebRTC source tree
+#
+# This file is placed at the root of the nimbus-stream-cpp SDK and symlinked
+# into the WebRTC source tree:
+#
+#   ln -s /opt/nimbus-stream-sdk/nimbus-stream-cpp \
+#         /opt/nimbus-stream/third_party/webrtc-build/src/nimbus_stream
+#
+# Build with:
+#   ninja -C out/linux-x64-release nimbus_stream:nimbus_stream_server
+#
+# Output binary:
+#   out/linux-x64-release/nimbus_stream_server
+#
+# GN args (already configured on VM):
+#   target_os="linux" target_cpu="x64" is_debug=false
+#   use_rtti=true use_custom_libcxx=false rtc_use_h264=true
+#   rtc_include_tests=false is_component_build=false
+#   treat_warnings_as_errors=false rtc_enable_protobuf=false
+#
+# This approach eliminates the ABI mismatch that made CMake linking impossible.
+# By building inside the WebRTC tree, we use the exact same Clang, the exact
+# same libcxx settings, and the exact same abseil that libwebrtc was built with.
+#
+# Source file list derived from:
+#   samples/NimbusStreamServer/CMakeLists.txt (150+ files, all verified compiling)
+#
+# MIT License — Copyright (c) 2025 NimbusPlay
+# =============================================================================
+
+import("//build/config/linux/pkg_config.gni")
+
+# ── System library configs ───────────────────────────────────────────────────
+# The WebRTC build uses --sysroot=debian_bullseye_amd64-sysroot.
+# The sysroot already contains headers for: X11, XTest, Xfixes, Xrandr,
+# pulse, libevdev, openssl. We use manual config() blocks instead of
+# pkg_config() to avoid the host's pkg-config returning host /usr/include
+# paths that conflict with the sysroot's glibc.
+#
+# nlohmann and mbedtls were copied into the sysroot by the setup script.
+
+config("pulse_config") {
+  libs = [ "pulse", "pulse-simple", "asound" ]
+}
+
+config("x11_config") {
+  libs = [ "X11", "Xtst", "Xfixes", "Xrandr" ]
+}
+
+config("evdev_config") {
+  libs = [ "evdev" ]
+}
+
+config("mbedtls_config") {
+  libs = [ "mbedtls", "mbedcrypto", "mbedx509" ]
+}
+
+# ── Source sets (mirrors CMakeLists.txt sections) ────────────────────────────
+
+# 1. Server application sources
+source_set("server_app") {
+  sources = [
+    "samples/NimbusStreamServer/main.cpp",
+    "samples/NimbusStreamServer/ServerApp.cpp",
+    "samples/NimbusStreamServer/ServerAppLinux.cpp",
+    "samples/NimbusStreamServer/AVStreamer.cpp",
+  ]
+  deps = [
+    ":transport_webrtc",
+    ":transport_common",
+    ":transport_nimbus",
+    ":video",
+    ":audio",
+    ":controllers",
+    ":net",
+    ":util",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 2. transport-webrtc (server-only — no client transport, no decoder)
+source_set("transport_webrtc") {
+  sources = [
+    "sdk/transports/transport-webrtc/WebRTCServerTransportImpl.cpp",
+    "sdk/transports/transport-webrtc/WebRTCServerSessionImpl.cpp",
+    "sdk/transports/transport-webrtc/SignalingServerFallback.cpp",
+    "sdk/transports/transport-webrtc/SignalingServer.cpp",
+    "sdk/transports/transport-webrtc/NvencPassThroughEncoder.cpp",
+    "sdk/transports/transport-webrtc/OpusPassThroughSource.cpp",
+  ]
+  # WebRTC deps — verified against actual m132 branch targets on VM via
+  # `gn ls` and `grep` of pc/BUILD.gn, modules/audio_device/BUILD.gn, etc.
+  # Also cross-checked with examples/BUILD.gn peerconnection_client from
+  # chromium.googlesource.com/external/webrtc.
+  public_deps = [
+    # PeerConnectionFactory creation (only when !build_with_chromium)
+    "//api:create_peerconnection_factory",
+
+    # Core PeerConnection API types
+    "//api:libjingle_peerconnection_api",
+    "//api:media_stream_interface",
+    "//api:scoped_refptr",
+
+    # Audio codec factories
+    "//api/audio_codecs:builtin_audio_decoder_factory",
+    "//api/audio_codecs:builtin_audio_encoder_factory",
+
+    # Video codec factories
+    "//api/video_codecs:builtin_video_decoder_factory",
+    "//api/video_codecs:builtin_video_encoder_factory",
+    "//api/video_codecs:video_codecs_api",
+
+    # Video frame types for EncodedImage
+    "//api/video:video_frame",
+    "//api/video:encoded_image",
+
+    # Media engine
+    "//media:rtc_media_base",
+    "//media:rtc_audio_video",
+
+    # PeerConnection implementation — use libjingle_peerconnection which is
+    # the public-visibility wrapper (visibility = ["*"]) that transitively
+    # pulls in peer_connection + peer_connection_factory
+    "//pc:libjingle_peerconnection",
+
+    # Threading
+    "//rtc_base:threading",
+
+    # Audio device and processing
+    "//modules/audio_device",
+    "//modules/audio_processing",
+    "//modules/audio_processing:api",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 3. transport-common (shared types)
+source_set("transport_common") {
+  sources = [
+    "sdk/transports/transport-common/Audio.cpp",
+    "sdk/transports/transport-common/Video.cpp",
+    "sdk/transports/transport-common/Controller.cpp",
+    "sdk/transports/transport-common/ClientTransport.cpp",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 4. transport-nimbus (NLog + Misc + full nimbus transport for dual-transport)
+source_set("transport_nimbus") {
+  sources = [
+    # Core infrastructure
+    "sdk/transports/transport-nimbus/NLog.cpp",
+    "sdk/transports/transport-nimbus/Misc.cpp",
+    "sdk/transports/transport-nimbus/Codec.cpp",
+    "sdk/transports/transport-nimbus/Subscriber.cpp",
+
+    # Server transport
+    "sdk/transports/transport-nimbus/ServerTransportImpl.cpp",
+    "sdk/transports/transport-nimbus/TransportServerImpl.cpp",
+    "sdk/transports/transport-nimbus/ServerSessionImpl.cpp",
+    "sdk/transports/transport-nimbus/ServerDiscovery.cpp",
+    "sdk/transports/transport-nimbus/TCPServerImpl.cpp",
+    "sdk/transports/transport-nimbus/TCPServerSessionImpl.cpp",
+    "sdk/transports/transport-nimbus/UDPServerImpl.cpp",
+    "sdk/transports/transport-nimbus/UDPServerSessionImpl.cpp",
+
+    # Flow control
+    "sdk/transports/transport-nimbus/StreamFlowCtrlProtocol.cpp",
+    "sdk/transports/transport-nimbus/DgramFlowCtrlProtocol.cpp",
+    "sdk/transports/transport-nimbus/DgramClientSessionFlowCtrl.cpp",
+    "sdk/transports/transport-nimbus/DiscoverySessionImpl.cpp",
+
+    # Client transport (needed for dual-transport ServerApp)
+    "sdk/transports/transport-nimbus/ClientTransportImpl.cpp",
+    "sdk/transports/transport-nimbus/ClientImpl.cpp",
+    "sdk/transports/transport-nimbus/ClientSessionImpl.cpp",
+
+    # Message serialization
+    "sdk/transports/transport-nimbus/messages/Message.cpp",
+    "sdk/transports/transport-nimbus/messages/service/Connect.cpp",
+    "sdk/transports/transport-nimbus/messages/service/GenericMessage.cpp",
+    "sdk/transports/transport-nimbus/messages/service/StartStop.cpp",
+    "sdk/transports/transport-nimbus/messages/service/Stats.cpp",
+    "sdk/transports/transport-nimbus/messages/service/Update.cpp",
+    "sdk/transports/transport-nimbus/messages/video/Cursor.cpp",
+    "sdk/transports/transport-nimbus/messages/video/QoS.cpp",
+    "sdk/transports/transport-nimbus/messages/video/VideoData.cpp",
+    "sdk/transports/transport-nimbus/messages/video/VideoInit.cpp",
+    "sdk/transports/transport-nimbus/messages/audio/AudioData.cpp",
+    "sdk/transports/transport-nimbus/messages/audio/AudioInit.cpp",
+    "sdk/transports/transport-nimbus/messages/sensors/DeviceEvent.cpp",
+    "sdk/transports/transport-nimbus/messages/sensors/TrackableDeviceCaps.cpp",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 5. video (server-only: capture + encoders — NO decoders, NO Android)
+source_set("video") {
+  sources = [
+    # Shared types
+    "sdk/video/Defines.cpp",
+
+    # Capture (NvFBC — loaded at runtime via dlopen)
+    "sdk/video/NvFBCCapture.cpp",
+    "sdk/video/NvFBCCursorCapture.cpp",
+
+    # Encoders (NVENC — loaded at runtime via dlopen)
+    "sdk/video/encoders/VideoEncodeEngine.cpp",
+    "sdk/video/encoders/NvencH264Encoder.cpp",
+    "sdk/video/encoders/NvencHEVCEncoder.cpp",
+    "sdk/video/encoders/NvencAV1Encoder.cpp",
+    "sdk/video/encoders/HDREncoder.cpp",
+
+    # Pipeline adapters (server-side)
+    "sdk/video/VideoTransmitterAdapter.cpp",
+    "sdk/video/VideoDispatcher.cpp",
+    "sdk/video/FrameRateController.cpp",
+    "sdk/video/MonoscopicVideoOutput.cpp",
+
+    # Adaptive Bitrate Engine (QoS-driven bitrate/fps/resolution adjustment)
+    "sdk/video/ABREngine.cpp",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 6. audio (server-only: capture + encoders — NO decoders, NO Android)
+source_set("audio") {
+  sources = [
+    # Core
+    "sdk/audio/AudioCodecs.cpp",
+    "sdk/audio/AudioDispatcher.cpp",
+    "sdk/audio/AudioOutput.cpp",
+    "sdk/audio/AudioTransmitterAdapter.cpp",
+
+    # PulseAudio capture (Linux)
+    "sdk/audio/linux/PulseAudioCapture.cpp",
+
+    # ALSA direct capture (Linux fallback — used by ServerAppLinux)
+    "sdk/audio/linux/ALSADirectCapture.cpp",
+
+    # Encoders
+    "sdk/audio/encoders/AudioEncodeEngine.cpp",
+    "sdk/audio/encoders/OpusEncoder.cpp",
+    "sdk/audio/encoders/PCMEncoder.cpp",
+  ]
+  public_configs = [ ":pulse_config" ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 7. controllers (server-side Linux input injection)
+source_set("controllers") {
+  sources = [
+    # Shared types
+    "sdk/controllers/InputDeserializer.cpp",
+    "sdk/controllers/InputSerializer.cpp",
+    "sdk/controllers/UserInput.cpp",
+    "sdk/controllers/TouchEvent.cpp",
+    "sdk/controllers/CursorManager.cpp",
+
+    # Server controller manager
+    "sdk/controllers/server/ControllerManagerSvr.cpp",
+    "sdk/controllers/server/KeyboardControllerSvr.cpp",
+    "sdk/controllers/server/MouseControllerSvr.cpp",
+    "sdk/controllers/server/GameControllerSvr.cpp",
+    "sdk/controllers/server/TouchScreenControllerSvr.cpp",
+
+    # Linux input injectors (uinput + XTest)
+    "sdk/controllers/server/lnx/LinuxInputInjector.cpp",
+    "sdk/controllers/server/lnx/UinputMouseInjector.cpp",
+    "sdk/controllers/server/lnx/UinputKeyboardInjector.cpp",
+    "sdk/controllers/server/lnx/UinputGamepadInjector.cpp",
+    "sdk/controllers/server/lnx/UinputTouchInjector.cpp",
+    "sdk/controllers/server/lnx/XTestInputInjector.cpp",
+
+    # Lookup tables
+    "sdk/controllers/tbls/VirtualKeyTable.cpp",
+    "sdk/controllers/tbls/ScancodeTable.cpp",
+    "sdk/controllers/tbls/MouseButtonTable.cpp",
+    "sdk/controllers/tbls/GamepadMappingTable.cpp",
+    "sdk/controllers/tbls/KeyLayoutTable.cpp",
+  ]
+  public_configs = [
+    ":x11_config",
+    ":evdev_config",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 8. net (socket infrastructure for nimbus transport)
+source_set("net") {
+  sources = [
+    "sdk/net/Socket.cpp",
+    "sdk/net/SocketPoller.cpp",
+    "sdk/net/SocketAddress.cpp",
+    "sdk/net/TCPSocket.cpp",
+    "sdk/net/UDPSocket.cpp",
+    "sdk/net/StreamServer.cpp",
+    "sdk/net/StreamServerSession.cpp",
+    "sdk/net/StreamClient.cpp",
+    "sdk/net/StreamClientSession.cpp",
+    "sdk/net/DatagramServer.cpp",
+    "sdk/net/DatagramServerSession.cpp",
+    "sdk/net/DatagramClient.cpp",
+    "sdk/net/DatagramClientSession.cpp",
+    "sdk/net/Session.cpp",
+    "sdk/net/SessionStore.cpp",
+    "sdk/net/ClientSession.cpp",
+    "sdk/net/ConnectionManager.cpp",
+    "sdk/net/Initializer.cpp",
+    "sdk/net/NetworkInterface.cpp",
+    "sdk/net/HttpRequest.cpp",
+    "sdk/net/HttpResponse.cpp",
+    "sdk/net/HttpServer.cpp",
+    "sdk/net/Url.cpp",
+    "sdk/net/TLSSocket.cpp",
+    "sdk/net/UnixStreamSocket.cpp",
+    "sdk/net/AuthManager.cpp",
+  ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# 9. util (encryption, pipeline, QoS, stats)
+source_set("util") {
+  sources = [
+    # Encryption
+    "sdk/util/encryption/AESEncryptor.cpp",
+    "sdk/util/encryption/KeyExchange.cpp",
+    "sdk/util/encryption/NCipher.cpp",
+
+    # Pipeline
+    "sdk/util/pipeline/PipelineSlot.cpp",
+    "sdk/util/pipeline/PipelineManager.cpp",
+    "sdk/util/pipeline/AsynchronousSlot.cpp",
+    "sdk/util/pipeline/SynchronousSlot.cpp",
+    "sdk/util/pipeline/AVDispatcher.cpp",
+    "sdk/util/pipeline/AVSynchronizer.cpp",
+    "sdk/util/pipeline/AVTransmitterAdapter.cpp",
+    "sdk/util/pipeline/FramePool.cpp",
+    "sdk/util/pipeline/Timestamp.cpp",
+    "sdk/util/pipeline/TimestampCalibrator.cpp",
+
+    # QoS
+    "sdk/util/QoS/QoS.cpp",
+    "sdk/util/QoS/QoSController.cpp",
+    "sdk/util/QoS/BandwidthEstimator.cpp",
+    "sdk/util/QoS/JitterBuffer.cpp",
+    "sdk/util/QoS/LatencyTracker.cpp",
+    "sdk/util/QoS/PanicMode.cpp",
+
+    # Stats
+    "sdk/util/stats/ComponentStats.cpp",
+    "sdk/util/stats/StatsReporter.cpp",
+    "sdk/util/stats/ClientStats.cpp",
+    "sdk/util/stats/ClientStatsManager.cpp",
+  ]
+  public_configs = [ ":mbedtls_config" ]
+  configs += [ ":nimbus_common_config" ]
+}
+
+# ── Shared config for all nimbus source sets ─────────────────────────────────
+
+config("nimbus_common_config") {
+  include_dirs = [
+    # Project root (for "sdk/..." style includes from ServerApp/main)
+    ".",
+
+    # SDK root (for "transports/..." style includes)
+    "sdk",
+
+    # SDK subdirectories for direct includes
+    "sdk/transports/transport-nimbus",
+    "sdk/transports/transport-nimbus/messages",
+    "sdk/transports/transport-nimbus/messages/service",
+    "sdk/transports/transport-nimbus/messages/video",
+    "sdk/transports/transport-nimbus/messages/audio",
+    "sdk/transports/transport-nimbus/messages/sensors",
+    "sdk/transports/transport-common",
+    "sdk/transports/transport-webrtc",
+    "sdk/video",
+    "sdk/video/encoders",
+    "sdk/audio",
+    "sdk/audio/encoders",
+    "sdk/audio/decoders",
+    "sdk/audio/linux",
+    "sdk/controllers",
+    "sdk/controllers/server",
+    "sdk/controllers/server/lnx",
+    "sdk/controllers/tbls",
+    "sdk/net",
+    "sdk/util",
+    "sdk/util/encryption",
+    "sdk/util/pipeline",
+    "sdk/util/QoS",
+    "sdk/util/stats",
+
+    # System CUDA headers (NVENC + NvFBC loaded at runtime via dlopen)
+    "/usr/local/cuda/include",
+
+    # libevdev (Arch Linux non-standard path — pkg-config handles this too,
+    # but explicit path ensures it works if pkg-config is missing)
+    "/usr/include/libevdev-1.0",
+  ]
+
+  defines = [
+    # libwebrtc platform defines
+    "WEBRTC_POSIX",
+    "WEBRTC_LINUX",
+  ]
+
+  cflags_cc = [
+    "-Wno-unused-parameter",
+    "-Wno-missing-field-initializers",
+    "-Wno-deprecated-declarations",
+    "-Wno-deprecated-copy",
+    "-Wno-unknown-pragmas",
+
+    # WebRTC builds with -fno-exceptions by default. Our SDK uses try/catch.
+    "-fexceptions",
+  ]
+}
+
+# ── The final executable ─────────────────────────────────────────────────────
+
+executable("nimbus_stream_server") {
+  deps = [ ":server_app" ]
+
+  # System libraries not covered by pkg-config
+  libs = [
+    # OpenSSL for WebSocket handshake (SHA-1 + base64) and encryption
+    "ssl",
+    "crypto",
+
+    # Dynamic loading (dlopen for NvFBC + NVENC — per NVIDIA SDK pattern)
+    "dl",
+
+    # CUDA driver API (for AVStreamer direct CUDA calls)
+    "cuda",
+
+    # Threading
+    "pthread",
+
+    # Standard math
+    "m",
+  ]
+
+  lib_dirs = [
+    # CUDA stubs for link-time resolution (runtime uses real driver)
+    "/usr/local/cuda/lib64",
+    "/usr/local/cuda/lib64/stubs",
+  ]
+}

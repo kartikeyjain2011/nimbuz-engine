@@ -1,0 +1,69 @@
+// NimbusStreamClient-Android build configuration
+//
+// Top-level build file for the Android streaming client sample.
+// Uses CMake for native code compilation via the Android NDK.
+
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.nimbusplay.stream'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.nimbusplay.stream"
+        minSdk 31          // Android 12 required for full functionality
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        ndk {
+            // Target ARM64 for modern Android devices
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags '-std=c++17 -fexceptions -frtti'
+                arguments '-DANDROID_STL=c++_shared',
+                          '-DANDROID_PLATFORM=android-31'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+        debug {
+            debuggable true
+            jniDebuggable true
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    // Source sets — Java sources are in the sample root for simplicity
+    sourceSets {
+        main {
+            java.srcDirs = ['.']
+            manifest.srcFile 'AndroidManifest.xml'
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+}

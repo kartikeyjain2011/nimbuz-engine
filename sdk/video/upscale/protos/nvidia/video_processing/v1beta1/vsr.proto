@@ -1,0 +1,125 @@
+// NVIDIA Video Super Resolution (VSR) — gRPC service
+//
+// Reconstructed 1:1 from the PUBLIC NVIDIA VSR NIM documentation
+// (docs.nvidia.com/nim/maxine/vsr/1.0.10 "Running Inference" + "Configuration").
+//
+// Documented API summary (verbatim from the docs):
+//   Package : nvidia.video_processing.v1beta1
+//   Service : VideoSuperResolutionService
+//   Method  : ProcessVideo(stream StreamingVSRRequest)
+//                          returns (stream StreamingVSRResponse)
+//
+// The request configuration model is shared by the gRPC, RTP/UDP, and Cloud
+// File workflows. Documented request JSON (field names used below verbatim):
+//   {
+//     "input_config":  { "stream_type": "...", "codec": "..." },
+//     "model_config":  { "target_resolution": {"width":..,"height":..},
+//                        "quality_preset": "..." },
+//     "output_config": { "stream_type": "..." }
+//   }
+//
+// IMPORTANT: For guaranteed wire compatibility with the released container,
+// replace this file with the authoritative proto shipped in the quickstart
+// bundle (samples/protos/video_processing/vsr.proto). Field NUMBERS here are
+// self-consistent but not guaranteed to match the shipped proto.
+syntax = "proto3";
+
+package nvidia.video_processing.v1beta1;
+
+import "nvidia/video_processing/v1beta1/common.proto";
+
+option cc_enable_arenas = true;
+
+// ── Per-stream configuration messages ──────────────────────────────────────
+
+// Input endpoint configuration. `codec` is required for RTP/UDP input and
+// recommended for all compressed-video workflows.
+message InputConfig {
+  StreamType stream_type = 1;
+  VideoCodec codec = 2;
+
+  // For STREAM_TYPE_FILE: presigned readable URL of the input object.
+  string presigned_url = 3;
+
+  // For STREAM_TYPE_UDP: RTP/UDP ingress endpoint (address:port) returned to
+  // the client. Ignored for gRPC/file transfer.
+  string rtp_endpoint = 4;
+}
+
+// Super-resolution model configuration.
+message ModelConfig {
+  // Required: both dimensions must be non-zero.
+  Resolution target_resolution = 1;
+
+  // Optional: defaults to VIDEO_QUALITY_HIGH when unspecified.
+  VideoQuality quality_preset = 2;
+}
+
+// Output endpoint configuration.
+message OutputConfig {
+  StreamType stream_type = 1;
+
+  // Output codec (defaults to the input codec when unspecified).
+  VideoCodec codec = 2;
+
+  // For STREAM_TYPE_FILE: presigned writable URL of the output object.
+  string presigned_url = 3;
+
+  // For STREAM_TYPE_UDP: RTP/UDP egress endpoint (address:port).
+  string rtp_endpoint = 4;
+}
+
+// The one-time session configuration, sent as the FIRST message on the stream.
+message VSRConfig {
+  InputConfig input_config = 1;
+  ModelConfig model_config = 2;
+  OutputConfig output_config = 3;
+}
+
+// A chunk of compressed media (Annex-B elementary stream bytes for
+// STREAM_TYPE_GRPC). `end_of_stream` on the final chunk flushes the pipeline.
+message MediaBuffer {
+  bytes data = 1;
+  uint64 pts = 2;            // presentation timestamp (codec/stream clock)
+  bool end_of_stream = 3;
+}
+
+// ── Bidirectional streaming envelope messages ──────────────────────────────
+
+// Client → server. First message MUST set `config`; subsequent messages carry
+// `media` (for STREAM_TYPE_GRPC). For UDP/FILE only `config` is required.
+message StreamingVSRRequest {
+  oneof payload {
+    VSRConfig config = 1;
+    MediaBuffer media = 2;
+  }
+}
+
+// server → Client. `media` carries upscaled compressed frames (gRPC transfer);
+// `status` reports readiness/errors/completion.
+message StreamingVSRResponse {
+  oneof payload {
+    MediaBuffer media = 1;
+    VSRStatus status = 2;
+  }
+}
+
+// Status / control-plane signalling on the response stream.
+message VSRStatus {
+  enum Code {
+    CODE_UNSPECIFIED = 0;
+    CODE_READY = 1;          // pipeline configured and ready to accept media
+    CODE_COMPLETED = 2;      // end-of-stream fully processed
+    CODE_ERROR = 3;          // fatal error (see message)
+  }
+  Code code = 1;
+  string message = 2;
+}
+
+// ── Service ────────────────────────────────────────────────────────────────
+
+service VideoSuperResolutionService {
+  // Bidirectional streaming super-resolution. Documented method name/signature.
+  rpc ProcessVideo(stream StreamingVSRRequest)
+      returns (stream StreamingVSRResponse);
+}

@@ -1,0 +1,31 @@
+# Vendored 1:1 from microsoft/hidtools (Waratah/Samples/mouse.wara).
+# Source: https://github.com/microsoft/hidtools/tree/main/Waratah/Samples
+# MIT License (c) Microsoft Corporation.
+#
+# Canonical Waratah mouse sample, kept verbatim for reference / usage validation.
+# The shipped Nimbus mouse adds a 5-button set + 16-bit relative X/Y + vertical
+# wheel + AC Pan (horizontal wheel) on top of this 3-button/8-bit base; see README.md.
+
+[[applicationCollection]]
+usage = ['Generic Desktop', 'Mouse']
+
+    [[applicationCollection.inputReport]]
+
+        [[applicationCollection.inputReport.physicalCollection]]
+        usage = ['Generic Desktop', 'Pointer']
+
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usage = ['Generic Desktop', 'X']
+            sizeInBits = 8
+            logicalValueRange = 'maxSignedSizeRange'
+            reportFlags = ['relative']
+
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usage = ['Generic Desktop', 'Y']
+            sizeInBits = 8
+            logicalValueRange = 'maxSignedSizeRange'
+            reportFlags = ['relative']
+
+            [[applicationCollection.inputReport.physicalCollection.variableItem]]
+            usageRange = ['Button', 'Button 1', 'Button 3']
+            logicalValueRange = [0, 1]

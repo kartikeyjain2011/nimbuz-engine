@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Points this driver package at the kits restored by packages.config instead of
+  whatever kits are installed on the build machine.
+
+  Why not the machine kits: the VS WDK integration derives WDKContentRoot in
+  Toolset.props from HKLM\SOFTWARE\Microsoft\Windows Kits\Installed Roots
+  @KitsRoot10, falling back to the Wow6432Node key only when the first is
+  empty. A machine can have both, and when the 64-bit one names a directory
+  that holds only App Certification Kit / Catalogs / References the fallback is
+  never reached and WDKContentRoot silently names a tree with no Include, no
+  bin and no build folder. Everything downstream then misresolves at once:
+  WDKBinRoot is $(WDKContentRoot)bin\$(TargetPlatformVersion), so stampinf and
+  Inf2Cat go missing, and MatchingWdkPresent tests
+  $(WDKContentRoot)\Include\$(TargetPlatformVersion)\km\ntddk.h, so the WDK
+  reports itself absent while being installed.
+
+  Restoring the kits removes that whole class of failure. Microsoft.Windows.
+  WDK.x64 sets WDKContentRoot and WDK_NuGet itself, and it depends on
+  Microsoft.Windows.SDK.cpp.x64 within a single build number, so the SDK and
+  WDK cannot drift apart - which is the pairing Microsoft requires.
+
+  Import order is load bearing. Microsoft.Windows.SDK.cpp.props sets
+  WindowsSdkDir unconditionally to the SDK package, and
+  Microsoft.Windows.WDK.x64.props sets it only when empty while always setting
+  WDKContentRoot to the WDK package. Importing the SDK first is therefore what
+  leaves SDK headers resolving into the SDK package and WDK content resolving
+  into the WDK package. Reversing them points both at the WDK package, which
+  has no um\windows.h.
+
+  The SDK package also pins TargetPlatformVersion and WindowsTargetPlatform-
+  Version to its own build number, so the project does not name a kit version
+  at all - the restored version is the pin.
+-->
+<Project>
+  <PropertyGroup>
+    <NimbusKitPackageVersion>10.0.28000.2526</NimbusKitPackageVersion>
+    <NimbusPackagesDir>$(MSBuildThisFileDirectory)packages\</NimbusPackagesDir>
+    <NimbusSdkCppPackageDir>$(NimbusPackagesDir)Microsoft.Windows.SDK.CPP.$(NimbusKitPackageVersion)\</NimbusSdkCppPackageDir>
+    <NimbusSdkCppX64PackageDir>$(NimbusPackagesDir)Microsoft.Windows.SDK.CPP.x64.$(NimbusKitPackageVersion)\</NimbusSdkCppX64PackageDir>
+    <NimbusWdkPackageDir>$(NimbusPackagesDir)Microsoft.Windows.WDK.x64.$(NimbusKitPackageVersion)\</NimbusWdkPackageDir>
+  </PropertyGroup>
+
+  <!-- Skipped when the packages are not restored yet; NimbusVerifyRestoredKits
+       in the project turns that into a message that says to run the restore,
+       rather than a raw missing-import error. -->
+  <Import Project="$(NimbusSdkCppPackageDir)build\native\Microsoft.Windows.SDK.cpp.props"
+          Condition="Exists('$(NimbusSdkCppPackageDir)build\native\Microsoft.Windows.SDK.cpp.props')" />
+  <Import Project="$(NimbusSdkCppX64PackageDir)build\native\Microsoft.Windows.SDK.cpp.x64.props"
+          Condition="Exists('$(NimbusSdkCppX64PackageDir)build\native\Microsoft.Windows.SDK.cpp.x64.props')" />
+  <Import Project="$(NimbusWdkPackageDir)build\native\Microsoft.Windows.WDK.x64.props"
+          Condition="Exists('$(NimbusWdkPackageDir)build\native\Microsoft.Windows.WDK.x64.props')" />
+</Project>

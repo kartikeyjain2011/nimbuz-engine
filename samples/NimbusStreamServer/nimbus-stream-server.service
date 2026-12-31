@@ -1,0 +1,76 @@
+# NimbusStreamServer — systemd service unit
+#
+# Install:
+#   sudo cp nimbus-stream-server.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable nimbus-stream-server
+#   sudo systemctl start nimbus-stream-server
+#
+# Logs:
+#   journalctl -u nimbus-stream-server -f
+#
+# Prerequisites:
+#   - NVIDIA driver with NvFBC support (libnvidia-fbc.so.1)
+#   - NVIDIA Video Codec SDK (libnvidia-encode.so.1)
+#   - CUDA toolkit (libcuda.so)
+#   - X11 display server (gamescope or Xvfb) running on DISPLAY=:1
+#   - /dev/uinput accessible (for input injection)
+
+[Unit]
+Description=NimbusStream GPU Streaming Server (NvFBC + NVENC)
+After=network-online.target nvidia-persistenced.service display-manager.service
+Wants=network-online.target
+Requires=nvidia-persistenced.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+# Working directory — where the binary lives
+WorkingDirectory=/opt/nimbus-stream-sdk/build/bin
+
+# The server binary with production defaults
+ExecStart=/opt/nimbus-stream-sdk/build/bin/NimbusStreamServer \
+    --port 1235 \
+    --codec hevc \
+    --bitrate 25000000 \
+    --fps 60 \
+    --resolution 1920x1080 \
+    --max-clients 1
+
+# Environment — X11 display for NvFBC, CUDA device visibility
+Environment=DISPLAY=:1
+Environment=CUDA_VISIBLE_DEVICES=0
+Environment=LD_LIBRARY_PATH=/usr/lib64:/usr/local/cuda/lib64
+
+# Graceful shutdown via SIGTERM
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+# Restart on failure with backoff
+Restart=on-failure
+RestartSec=3
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Resource limits
+LimitNOFILE=65536
+LimitMEMLOCK=infinity
+
+# GPU access
+SupplementaryGroups=video render input
+
+# Security hardening (allow GPU + uinput access)
+ProtectSystem=strict
+ReadWritePaths=/dev/uinput /dev/input /tmp
+PrivateTmp=true
+NoNewPrivileges=false
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nimbus-stream-server
+
+[Install]
+WantedBy=multi-user.target

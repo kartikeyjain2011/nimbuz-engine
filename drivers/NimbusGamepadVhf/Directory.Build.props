@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <NimbusKitPackageVersion>10.0.28000.2526</NimbusKitPackageVersion>
+    <NimbusPackagesDir>$(MSBuildThisFileDirectory)packages\</NimbusPackagesDir>
+    <NimbusSdkCppPackageDir>$(NimbusPackagesDir)Microsoft.Windows.SDK.CPP.$(NimbusKitPackageVersion)\</NimbusSdkCppPackageDir>
+    <NimbusSdkCppX64PackageDir>$(NimbusPackagesDir)Microsoft.Windows.SDK.CPP.x64.$(NimbusKitPackageVersion)\</NimbusSdkCppX64PackageDir>
+    <NimbusWdkPackageDir>$(NimbusPackagesDir)Microsoft.Windows.WDK.x64.$(NimbusKitPackageVersion)\</NimbusWdkPackageDir>
+  </PropertyGroup>
+  <Import Project="$(NimbusSdkCppPackageDir)build\native\Microsoft.Windows.SDK.cpp.props"
+          Condition="Exists('$(NimbusSdkCppPackageDir)build\native\Microsoft.Windows.SDK.cpp.props')" />
+  <Import Project="$(NimbusSdkCppX64PackageDir)build\native\Microsoft.Windows.SDK.cpp.x64.props"
+          Condition="Exists('$(NimbusSdkCppX64PackageDir)build\native\Microsoft.Windows.SDK.cpp.x64.props')" />
+  <Import Project="$(NimbusWdkPackageDir)build\native\Microsoft.Windows.WDK.x64.props"
+          Condition="Exists('$(NimbusWdkPackageDir)build\native\Microsoft.Windows.WDK.x64.props')" />
+</Project>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The kit packages are restored with packages.config rather than PackageReference,
+  so their build\native targets are not auto-imported and are imported here.
+
+  Microsoft.Windows.SDK.cpp.targets carries XesUwpCheckVersion, which fails the
+  build when TargetPlatformVersion is not the version the restored SDK package
+  actually contains. That is the assertion that keeps the pinned kit honest, so
+  it is imported deliberately rather than skipped.
+
+  The WDK package ships no matching targets file - only build\native\
+  Microsoft.Windows.WDK.x64.props - so there is nothing to import for it here.
+-->
+<Project>
+  <Import Project="$(NimbusSdkCppPackageDir)build\native\Microsoft.Windows.SDK.cpp.targets"
+          Condition="Exists('$(NimbusSdkCppPackageDir)build\native\Microsoft.Windows.SDK.cpp.targets')" />
+</Project>

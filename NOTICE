@@ -1,0 +1,39 @@
+Nimbuz streaming engine
+Copyright (C) 2025-2026 NimbusPlay
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License,
+version 3, as published by the Free Software Foundation. It comes WITHOUT ANY WARRANTY. The full text is in LICENSE.
+
+Many files still carry an MIT note from before this release. As part of this program they are distributed under GPL-3.0-only.
+
+Parts by others
+- Sunshine (https://github.com/LizardByte/Sunshine), GPL-3.0-only, Copyright (c) LizardByte and the Sunshine contributors.
+  Used with changes in:
+    samples/NimbusStreamServer/AVStreamer.cpp
+    samples/NimbusStreamServer/CMakeLists.txt
+    samples/NimbusStreamServer/NimbusSvc.cpp
+    samples/NimbusStreamServer/ServerAppWin.cpp
+    sdk/CMakeLists.txt
+    sdk/audio/win/VirtualAudioSink.cpp
+    sdk/audio/win/VirtualAudioSink.h
+    sdk/controllers/server/win/WinKeyboardInjector.cpp
+    sdk/controllers/server/win/WinMouseInjector.cpp
+    sdk/transports/transport-webrtc/WebRTCServerSessionImpl.cpp
+    sdk/transports/transport-webrtc/WebRTCServerSessionImpl.h
+    sdk/transports/transport-webrtc/WebRTCServerTransportImpl.cpp
+    sdk/transports/transport-webrtc/WebRTCServerTransportImpl.h
+    sdk/video/Defines.h
+    sdk/video/DisplayConfigWin.cpp
+    sdk/video/DisplayConfigWin.h
+    sdk/video/MonoscopicVideoOutput.cpp
+    sdk/video/NvFBCCaptureWin.cpp
+    sdk/video/encoders/VideoEncodeEngine.cpp
+    sdk/video/win/VirtualDisplayConfig.cpp
+- libdisplaydevice (https://github.com/LizardByte/libdisplaydevice), MIT: third_party/libdisplaydevice/LICENSE
+- AMD Streaming SDK (https://github.com/GPUOpen-LibrariesAndSDKs/Streaming-SDK), MIT, Copyright Advanced Micro Devices, Inc.
+  The structure and parts of the code follow it: third_party/AMD-Streaming-SDK/LICENSE.md
+- ViGEmClient, MIT, Copyright (c) Nefarius Software Solutions e.U. and Contributors: third_party/ViGEmClient/LICENSE
+- NVIDIA interface headers, MIT, Copyright (c) NVIDIA CORPORATION: third_party/NvCodecSDK/Interface
+
+Left out: NVIDIA's sample classes (third_party/NvCodecSDK/NvCodec and Utils), because their licence doesn't allow passing them
+on, and NVAPI (third_party/nvapi). The Windows build needs both; they come from NVIDIA.
